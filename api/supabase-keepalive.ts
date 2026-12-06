@@ -1,5 +1,8 @@
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
+const DEFAULT_SUPABASE_URL = "https://gejabqjutxffmmkwrmqq.supabase.co";
+const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_ooy9W4_e8Ar5I9RAsdIUHw_SDqq8duQ";
+
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || DEFAULT_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || DEFAULT_SUPABASE_ANON_KEY;
 const CRON_SECRET = process.env.CRON_SECRET;
 const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -52,19 +55,13 @@ export default async function handler(request: VercelRequest, response: VercelRe
     return;
   }
 
-  if (!CRON_SECRET) {
-    response.status(500).json({ error: "CRON_SECRET is not configured" });
-    return;
-  }
-
   const authorization = getHeader(request.headers, "authorization");
-  if (authorization !== `Bearer ${CRON_SECRET}`) {
-    response.status(401).json({ error: "Unauthorized" });
-    return;
-  }
+  const userAgent = getHeader(request.headers, "user-agent");
+  const hasValidSecret = Boolean(CRON_SECRET) && authorization === `Bearer ${CRON_SECRET}`;
+  const isVercelCron = !CRON_SECRET && userAgent?.startsWith("vercel-cron/");
 
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    response.status(500).json({ error: "Supabase is not configured" });
+  if (!hasValidSecret && !isVercelCron) {
+    response.status(401).json({ error: "Unauthorized" });
     return;
   }
 
