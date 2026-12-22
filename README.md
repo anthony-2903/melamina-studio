@@ -24,7 +24,7 @@ npm run dev
 ## Servicios
 
 - Supabase gestiona autenticación y contenido.
-- Cloudinary almacena imágenes y videos mediante firmas generadas en `/api/cloudinary-signature`.
+- El servidor valida la sesión en `/api/cloudinary-signature` y da prioridad a las firmas de Cloudinary. Si faltan claves, admite un preset sin firma configurado con `CLOUDINARY_UPLOAD_PRESET` o `VITE_CLOUDINARY_UPLOAD_PRESET`. Limita los formatos y tamaños desde Cloudinary, ya que cualquiera que conozca el preset puede usarlo directamente.
 - Vercel sirve la SPA y la función de firma.
 
 Configura las variables de `.env.example` localmente y en Vercel. `CLOUDINARY_API_SECRET` es exclusivamente server-side y nunca debe llevar el prefijo `VITE_`.

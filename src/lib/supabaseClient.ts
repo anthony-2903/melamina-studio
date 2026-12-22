@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-const defaultSupabaseUrl = "https://gejabqjutxffmmkwrmqq.supabase.co";
-const defaultSupabaseAnonKey = "sb_publishable_ooy9W4_e8Ar5I9RAsdIUHw_SDqq8duQ";
+import { defaultSupabaseUrl, defaultSupabaseAnonKey } from "./supabaseDefaults";
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || defaultSupabaseUrl;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || defaultSupabaseAnonKey;

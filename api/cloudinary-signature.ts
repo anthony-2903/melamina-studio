@@ -1,25 +1,27 @@
 import { createHash } from "node:crypto";
+import { defaultSupabaseUrl, defaultSupabaseAnonKey } from "../src/lib/supabaseDefaults.js";
 
 export async function authorizeUpload(
   request: { method?: string; headers: Record<string, string | string[] | undefined> },
   response: { status: (code: number) => { json: (body: unknown) => void } },
   env: Record<string, string | undefined>,
-  developmentPreset?: string,
 ) {
   const {
     VITE_CLOUDINARY_CLOUD_NAME: CLOUD_NAME,
     VITE_CLOUDINARY_API_KEY: API_KEY,
     CLOUDINARY_API_SECRET: API_SECRET,
-    VITE_SUPABASE_URL: SUPABASE_URL,
-    VITE_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY,
   } = env;
+  const SUPABASE_URL = env.VITE_SUPABASE_URL || defaultSupabaseUrl;
+  const SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY || defaultSupabaseAnonKey;
+  const uploadPreset = env.CLOUDINARY_UPLOAD_PRESET || env.VITE_CLOUDINARY_UPLOAD_PRESET;
+  const signed = Boolean(API_KEY && API_SECRET);
   if (request.method !== "POST") {
     response.status(405).json({ error: "Method not allowed" });
     return;
   }
 
-  if (!CLOUD_NAME || ((!API_KEY || !API_SECRET) && !developmentPreset) || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    response.status(500).json({ error: "Cloudinary is not configured" });
+  if (!CLOUD_NAME || (!signed && !uploadPreset)) {
+    response.status(500).json({ error: !CLOUD_NAME ? "Missing Cloudinary cloud name" : "Missing Cloudinary keys or preset" });
     return;
   }
 
@@ -41,8 +43,8 @@ export async function authorizeUpload(
     return;
   }
 
-  if (!API_KEY || !API_SECRET) {
-    response.status(200).json({ cloudName: CLOUD_NAME, uploadPreset: developmentPreset });
+  if (!signed) {
+    response.status(200).json({ cloudName: CLOUD_NAME, uploadPreset });
     return;
   }
 

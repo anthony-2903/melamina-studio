@@ -4,6 +4,9 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { uploadToCloudinary } from "@/lib/uploadToCloudinary";
 import OptimizedVideo from "@/components/OptimizedVideo";
+import { TikTokCover, TikTokPlayer } from "@/components/TikTokVideo";
+import { parseTikTok, resolveTikTok } from "@/lib/tiktok";
+import TikTokIcon from "@/components/icons/TikTokIcon";
 import { getOptimizedUrl } from "@/lib/cloudinary";
 import { readVideoMetadata, validateVideoMetadata } from "@/lib/mediaValidation";
 import { Button } from "@/components/ui/button";
@@ -12,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { 
-  Pencil, Trash2, Plus, Upload, Image as ImageIcon, 
+  Pencil, Trash2, Plus, Upload,
   Loader2, X, Save 
 } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
@@ -46,6 +49,23 @@ const AdminPortfolio = () => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [useLink, setUseLink] = useState(false);
+  const [link, setLink] = useState("");
+  const [resolved, setResolved] = useState("");
+  const [linkError, setLinkError] = useState("");
+
+  useEffect(() => {
+    if (!useLink || !link) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      resolveTikTok(link).then(video => {
+        if (active) setResolved(video.url);
+      }).catch(error => {
+        if (active) setLinkError(error.message);
+      });
+    }, 350);
+    return () => { active = false; clearTimeout(timer); };
+  }, [link, useLink]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
@@ -137,8 +157,8 @@ const AdminPortfolio = () => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!imageFile) {
-      toast({ title: "Imagen requerida", description: "Por favor sube una foto.", variant: "destructive" });
+    if (!useLink && !imageFile) {
+      toast({ title: "Selecciona una imagen o un video.", variant: "destructive" });
       return;
     }
     setIsSubmitting(true);
@@ -149,7 +169,10 @@ const AdminPortfolio = () => {
     const description = formData.get("description") as string;
 
     try {
-      const upload = await uploadToCloudinary(imageFile, setUploadProgress);
+      const upload = useLink
+        ? { secureUrl: resolved || (await resolveTikTok(link)).url, mediaType: "video",
+            width: null, height: null, duration: null, publicId: null }
+        : await uploadToCloudinary(imageFile!, setUploadProgress);
       
       const completeRecord = {
         title,
@@ -177,6 +200,9 @@ const AdminPortfolio = () => {
       if (error) throw error;
       toast({ title: "¡Publicado!", className: "bg-[#524F4A] text-white" });
       formRef.current?.reset();
+      setLink("");
+      setResolved("");
+      setLinkError("");
       setImageFile(null);
       setImagePreview(null);
       setUploadProgress(0);
@@ -205,7 +231,9 @@ const AdminPortfolio = () => {
     };
 
     try {
-      const { error } = await supabase.from("portfolios").update(updates).eq("id", editingItem.id);
+      const editLink = formData.get("edit-tiktok");
+      const media = typeof editLink === "string" ? { image_url: (await resolveTikTok(editLink)).url } : {};
+      const { error } = await supabase.from("portfolios").update({ ...updates, ...media }).eq("id", editingItem.id);
 
       if (!error) {
         toast({ title: "Cambios guardados", className: "bg-[#BB9E7A] text-white" });
@@ -267,30 +295,56 @@ const AdminPortfolio = () => {
               <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#524F4A]/60 ml-1">Descripción</Label>
               <Textarea name="description" aria-label="Descripción del proyecto" rows={4} className="rounded-2xl border-[#DBD8D3] bg-[#DBD8D3]/10" />
             </div>
-            <Button type="submit" disabled={isSubmitting} className="w-full h-14 rounded-2xl bg-[#524F4A] hover:bg-[#BB9E7A] text-white font-bold transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] duration-500">
-              {isSubmitting ? <><Loader2 className="mr-2 animate-spin" /> Subiendo {uploadProgress}%</> : "Publicar Proyecto"}
+            <Button type="submit" disabled={isSubmitting || (useLink && !resolved)} className="w-full h-14 rounded-2xl bg-[#524F4A] hover:bg-[#BB9E7A] text-white font-bold transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] duration-500">
+              {isSubmitting ? <><Loader2 className="mr-2 animate-spin" /> {useLink ? "Publicando…" : `Subiendo ${uploadProgress}%`}</> : "Publicar Proyecto"}
             </Button>
           </div>
 
-          <div className="relative group border-2 border-dashed rounded-[2.5rem] flex items-center justify-center min-h-[350px] overflow-hidden border-[#DBD8D3] bg-[#DBD8D3]/5">
-            {imagePreview ? (
-              <>
-                {imageFile?.type.startsWith("video/") ? (
-                  <video src={imagePreview} autoPlay loop muted playsInline className="w-full h-full absolute inset-0 object-cover" />
-                ) : (
-                  <img src={imagePreview} alt="Vista previa del proyecto" className="w-full h-full absolute inset-0 object-cover" />
-                )}
-                <div className="absolute inset-0 bg-[#524F4A]/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
-                  <Button type="button" variant="destructive" onClick={() => {setImagePreview(null); setImageFile(null);}} className="rounded-full">
-                    <X size={16} className="mr-2" /> Descartar
-                  </Button>
-                </div>
-              </>
+          <div className="min-w-0 space-y-4">
+            <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#DBD8D3]/30 p-1">
+              {[false, true].map(isLink => (
+                <button key={String(isLink)} type="button" aria-pressed={useLink === isLink}
+                  disabled={isSubmitting} onClick={() => setUseLink(isLink)}
+                  className="flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold text-[#524F4A] aria-pressed:bg-[#524F4A] aria-pressed:text-white">
+                  {isLink ? <><TikTokIcon /> Enlace de TikTok</> : <><Upload size={16} /> Subir archivo</>}
+                </button>
+              ))}
+            </div>
+            {useLink ? (
+              <div className="space-y-3">
+                <Label htmlFor="tiktok">Enlace del video público</Label>
+                <Input id="tiktok" type="url" required value={link} disabled={isSubmitting}
+                  placeholder="https://www.tiktok.com/@usuario/video/…"
+                  onChange={event => { setLink(event.target.value.trim()); setResolved(""); setLinkError(""); }} />
+                <p aria-live="polite" className={linkError ? "text-sm text-red-700" : "text-sm text-[#524F4A]"}>
+                  {linkError || (link && !resolved ? "Preparando vista previa…" : "El video se reproduce desde TikTok. Comprueba que se vea antes de publicar.")}
+                </p>
+                {resolved && <div className="mx-auto h-[min(55dvh,480px)] max-w-[300px] overflow-hidden rounded-2xl">
+                  <TikTokPlayer url={resolved} title="Vista previa" />
+                </div>}
+              </div>
             ) : (
-              <div className="text-center p-12">
-                <Upload size={32} className="mx-auto mb-4 text-[#DBD8D3]" />
-                <p className="text-sm font-bold text-[#524F4A]">Seleccionar imagen o video corto</p>
-                <input type="file" aria-label="Seleccionar imagen o video del proyecto" accept="image/*,video/mp4,video/quicktime,video/webm" onChange={handleImageChange} className="absolute inset-0 opacity-0 cursor-pointer" />
+              <div className="relative group border-2 border-dashed rounded-[2.5rem] flex items-center justify-center min-h-[350px] overflow-hidden border-[#DBD8D3] bg-[#DBD8D3]/5">
+                {imagePreview ? (
+                  <>
+                    {imageFile?.type.startsWith("video/") ? (
+                      <video src={imagePreview} autoPlay loop muted playsInline className="w-full h-full absolute inset-0 object-cover" />
+                    ) : (
+                      <img src={imagePreview} alt="Vista previa del proyecto" className="w-full h-full absolute inset-0 object-cover" />
+                    )}
+                    <div className="absolute inset-0 bg-[#524F4A]/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                      <Button type="button" variant="destructive" onClick={() => {setImagePreview(null); setImageFile(null);}} className="rounded-full">
+                        <X size={16} className="mr-2" /> Descartar
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="text-center p-12">
+                    <Upload size={32} className="mx-auto mb-4 text-[#DBD8D3]" />
+                    <p className="text-sm font-bold text-[#524F4A]">Seleccionar imagen o video corto</p>
+                    <input type="file" aria-label="Seleccionar imagen o video del proyecto" accept="image/*,video/mp4,video/quicktime,video/webm" onChange={handleImageChange} className="absolute inset-0 opacity-0 cursor-pointer" />
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -308,7 +362,9 @@ const AdminPortfolio = () => {
           {portfolios.map((p) => (
             <div key={p.id} className="group bg-white rounded-[2.5rem] border border-[#DBD8D3]/40 overflow-hidden shadow-sm hover:shadow-2xl transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] duration-700">
               <div className="relative aspect-[4/5] overflow-hidden">
-                {p.media_type === "video" || p.image_url.match(/\.(mp4|mov|webm)$/i) ? (
+                {parseTikTok(p.image_url)?.id ? (
+                  <TikTokCover url={p.image_url} />
+                ) : p.media_type === "video" || p.image_url.match(/\.(mp4|mov|webm)$/i) ? (
                   <OptimizedVideo src={p.image_url} posterWidth={600} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
                 ) : (
                   <img src={getOptimizedUrl(p.image_url, 600)} loading="lazy" decoding="async" alt={p.title} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
@@ -372,6 +428,12 @@ const AdminPortfolio = () => {
               <Textarea name="edit-description" aria-label="Nueva descripción del proyecto" defaultValue={editingItem?.description} rows={4} className="rounded-xl border-[#DBD8D3] bg-[#DBD8D3]/5 resize-none" />
             </div>
 
+            {editingItem && parseTikTok(editingItem.image_url)?.id && (
+              <div className="space-y-2">
+                <Label htmlFor="edit-tiktok">Enlace de TikTok</Label>
+                <Input id="edit-tiktok" name="edit-tiktok" type="url" required defaultValue={editingItem.image_url} />
+              </div>
+            )}
             <DialogFooter className="pt-4 flex gap-3">
               <Button type="button" variant="ghost" onClick={() => setIsEditDialogOpen(false)} className="rounded-xl font-bold text-xs uppercase tracking-widest text-slate-400">
                 Cancelar

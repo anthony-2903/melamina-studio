@@ -32,7 +32,7 @@ export async function uploadToCloudinary(file: File, onProgress?: (progress: num
 
   const formData = new FormData();
   formData.append("file", file);
-  if (import.meta.env.DEV && uploadPreset) {
+  if (uploadPreset) {
     formData.append("upload_preset", uploadPreset);
   } else {
     formData.append("api_key", apiKey);

@@ -5,7 +5,6 @@ const env = {
   VITE_SUPABASE_URL: "https://example.test",
   VITE_SUPABASE_ANON_KEY: "public",
   VITE_CLOUDINARY_CLOUD_NAME: "demo",
-  VITE_CLOUDINARY_UPLOAD_PRESET: "local",
 };
 
 async function request(valid: boolean, preset?: string, keys = {}) {
@@ -14,7 +13,7 @@ async function request(valid: boolean, preset?: string, keys = {}) {
   const status = vi.fn(() => ({ json }));
   await authorizeUpload(
     { method: "POST", headers: { authorization: "Bearer test" } },
-    { status }, { ...env, ...keys }, preset,
+    { status }, { ...env, VITE_CLOUDINARY_UPLOAD_PRESET: preset, ...keys },
   );
   return { status, json };
 }
@@ -31,7 +30,12 @@ it("allows the explicitly configured development preset", async () => {
   expect(json).toHaveBeenCalledWith({ cloudName: "demo", uploadPreset: "local" });
 });
 
-it("requires signing keys in production even with a preset in env", async () => {
+it("accepts a server-configured preset after verifying the session", async () => {
+  const { json } = await request(true, undefined, { CLOUDINARY_UPLOAD_PRESET: "portfolio" });
+  expect(json).toHaveBeenCalledWith({ cloudName: "demo", uploadPreset: "portfolio" });
+});
+
+it("fails closed without signing keys or a preset", async () => {
   const { status } = await request(true);
   expect(status).toHaveBeenCalledWith(500);
 });

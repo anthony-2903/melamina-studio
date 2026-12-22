@@ -15,6 +15,8 @@ import { getOptimizedSrcSet, getOptimizedUrl } from "@/lib/cloudinary";
 import OptimizedVideo from "@/components/OptimizedVideo";
 import { ChevronDown, X, Instagram, Facebook, LayoutGrid, Infinity as InfinityIcon, MessageCircle } from "lucide-react";
 import TikTokIcon from "@/components/icons/TikTokIcon";
+import { TikTokPreview, TikTokPlayer } from "@/components/TikTokVideo";
+import { parseTikTok } from "@/lib/tiktok";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchCategories, fetchPortfolioPage, PORTFOLIO_PAGE_SIZE, type PortfolioItem } from "@/lib/portfolio";
@@ -203,14 +205,20 @@ function PortfolioContent() {
 }
 
 function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project: PortfolioItem; isGrid?: boolean; mobileSnap?: boolean }) {
+  const tikTok = parseTikTok(project.image_url)?.id;
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <m.div
+        <m.button
+          type="button"
+          aria-label={tikTok ? `Reproducir TikTok de ${project.title}` : `Ver ${project.title}`}
           whileHover={{ y: -12 }}
           className={`relative flex-shrink-0 group cursor-pointer overflow-hidden rounded-[2.5rem] md:rounded-[3.5rem] bg-slate-100 border border-slate-100 shadow-xl transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] ${isGrid ? "w-full aspect-[3/4]" : "w-[82vw] max-w-[480px] md:w-[480px] aspect-[3/4]"} ${mobileSnap ? "snap-center" : ""}`}
         >
-          {project.media_type === "video" ? (
+          {tikTok ? (
+            <TikTokPreview url={project.image_url} title={project.title} paused={open} />
+          ) : project.media_type === "video" ? (
             <OptimizedVideo
               src={project.image_url}
               posterWidth={800}
@@ -237,7 +245,7 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
               {project.title}
             </h3>
           </div>
-        </m.div>
+        </m.button>
       </DialogTrigger>
 
       <DialogContent className="max-w-6xl w-[95vw] md:w-[90vw] p-0 overflow-hidden border-none bg-white rounded-[2.5rem] md:rounded-[4rem] shadow-2xl [&>button]:hidden outline-none">
@@ -252,8 +260,10 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
 
         <div className="flex flex-col md:flex-row h-full max-h-[92vh] overflow-y-auto md:overflow-hidden">
           {/* Multimedia Lateral */}
-          <div className="w-full md:w-[55%] h-[350px] md:h-auto relative overflow-hidden bg-slate-100">
-            {project.media_type === "video" ? (
+          <div className={tikTok ? "w-full md:w-[55%] shrink-0 h-[70dvh] md:h-[82dvh]" : "w-full md:w-[55%] h-[350px] md:h-auto relative overflow-hidden bg-slate-100"}>
+            {tikTok ? (
+              <TikTokPlayer url={project.image_url} title={project.title} />
+            ) : project.media_type === "video" ? (
               <OptimizedVideo src={project.image_url} eager posterWidth={1200} className="w-full h-full object-cover pointer-events-none" />
             ) : (
               <img
@@ -266,7 +276,7 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
                 alt={project.title}
               />
             )}
-            <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.1)] pointer-events-none" />
+            {!tikTok && <div className="absolute inset-0 shadow-[inset_0_0_100px_rgba(0,0,0,0.1)] pointer-events-none" />}
           </div>
 
           {/* Contenido Textual */}
@@ -295,7 +305,7 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
               <div className="flex gap-3">
                  <SocialLink icon={<Instagram size={18} />} href="https://www.instagram.com/hugocaldeton/" />
                  <SocialLink icon={<Facebook size={18} />} href="https://www.facebook.com/profile.php?id=61551909329314#" />
-                 <SocialLink icon={<TikTokIcon width={18} height={18} />} href="https://www.tiktok.com/@husheniid" />
+                 {!tikTok && <SocialLink icon={<TikTokIcon width={18} height={18} />} href="https://www.tiktok.com/@husheniid" />}
               </div>
 
               <Button
