@@ -69,6 +69,7 @@ const AdminPortfolio = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("");
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [hasMediaColumns, setHasMediaColumns] = useState(true);
   
   // Estados para Edición
   const [editingItem, setEditingItem] = useState<Portfolio | null>(null);
@@ -98,7 +99,8 @@ const AdminPortfolio = () => {
   };
 
   const fetchPortfolios = async () => {
-    const { data } = await supabase.from("portfolios").select(`id, title, description, image_url, category_id, categories ( name )`).order("created_at", { ascending: false });
+    const { data } = await supabase.from("portfolios").select("*, categories ( name )").order("created_at", { ascending: false });
+    if (data?.[0]) setHasMediaColumns("media_type" in data[0]);
     const safeData = ((data ?? []) as PortfolioRow[]).map((p) => ({
       ...p,
       media_type: p.image_url.match(/\.(mp4|mov|webm)(?:\?.*)?$/i) ? "video" as const : "image" as const,
@@ -174,26 +176,25 @@ const AdminPortfolio = () => {
             width: null, height: null, duration: null, publicId: null }
         : await uploadToCloudinary(imageFile!, setUploadProgress);
       
-      const completeRecord = {
+      const record = {
         title,
         description,
         image_url: upload.secureUrl,
         category_id: selectedCategory,
+      };
+      const completeRecord = {
+        ...record,
         media_type: upload.mediaType,
         media_width: upload.width,
         media_height: upload.height,
         media_duration: upload.duration,
         cloudinary_public_id: upload.publicId,
       };
-      let { error } = await supabase.from("portfolios").insert(completeRecord);
+      let { error } = await supabase.from("portfolios").insert(hasMediaColumns ? completeRecord : record);
       const missingMetadataColumns = error && (error.code === "PGRST204" || error.code === "42703" || error.message.includes("media_type"));
-      if (missingMetadataColumns) {
-        const fallback = await supabase.from("portfolios").insert({
-          title,
-          description,
-          image_url: upload.secureUrl,
-          category_id: selectedCategory,
-        });
+      if (hasMediaColumns && missingMetadataColumns) {
+        setHasMediaColumns(false);
+        const fallback = await supabase.from("portfolios").insert(record);
         error = fallback.error;
       }
 

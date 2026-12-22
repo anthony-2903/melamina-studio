@@ -33,31 +33,12 @@ export async function fetchCategories(): Promise<Category[]> {
 export async function fetchPortfolioPage(page: number): Promise<PortfolioItem[]> {
   const from = page * PORTFOLIO_PAGE_SIZE;
   const to = from + PORTFOLIO_PAGE_SIZE - 1;
-  const fullResult = await supabase
+  // Older installations do not have the optional media columns yet.
+  const result = await supabase
     .from("portfolios")
-    .select(`
-      id,
-      title,
-      description,
-      image_url,
-      category_id,
-      media_type,
-      media_width,
-      media_height,
-      media_duration,
-      cloudinary_public_id,
-      categories ( id, name )
-    `)
+    .select("*, categories ( id, name )")
     .order("created_at", { ascending: false })
     .range(from, to);
-
-  const result = fullResult.error
-    ? await supabase
-      .from("portfolios")
-      .select("id, title, description, image_url, category_id, categories ( id, name )")
-      .order("created_at", { ascending: false })
-      .range(from, to)
-    : fullResult;
 
   if (result.error) throw result.error;
   return ((result.data ?? []) as PortfolioRecord[]).map(({ categories, ...item }) => ({
