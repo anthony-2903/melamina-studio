@@ -17,9 +17,12 @@ export async function uploadToCloudinary(file: File, onProgress?: (progress: num
     method: "POST",
     headers: { Authorization: `Bearer ${session.access_token}` },
   });
-  if (!signatureResponse.ok) throw new Error("No se pudo autorizar la subida");
+  if (signatureResponse.status === 401) throw new Error("Sesión inválida. Vuelve a iniciar sesión.");
+  if (signatureResponse.status === 500) throw new Error("Revisa la configuración de Cloudinary y Supabase en el servidor.");
+  if (!signatureResponse.ok) throw new Error("No se pudo autorizar la subida. Inténtalo de nuevo.");
 
-  const { apiKey, cloudName, folder, signature, timestamp } = await signatureResponse.json() as {
+  const { apiKey, cloudName, folder, signature, timestamp, uploadPreset } = await signatureResponse.json() as {
+    uploadPreset?: string;
     apiKey: string;
     cloudName: string;
     folder: string;
@@ -29,10 +32,14 @@ export async function uploadToCloudinary(file: File, onProgress?: (progress: num
 
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("api_key", apiKey);
-  formData.append("folder", folder);
-  formData.append("signature", signature);
-  formData.append("timestamp", timestamp.toString());
+  if (import.meta.env.DEV && uploadPreset) {
+    formData.append("upload_preset", uploadPreset);
+  } else {
+    formData.append("api_key", apiKey);
+    formData.append("folder", folder);
+    formData.append("signature", signature);
+    formData.append("timestamp", timestamp.toString());
+  }
 
   const data = await new Promise<{
     secure_url?: string;

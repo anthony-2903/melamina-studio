@@ -28,14 +28,18 @@ const AdminLogin = ({ onLoginSuccess }: Props) => {
 
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email,
+        email: email.trim(),
         password,
       });
 
       if (error) {
         toast({
           title: "Acceso denegado",
-          description: "Las credenciales no coinciden con nuestros registros.",
+          description: error.code === "invalid_credentials"
+            ? "Revisa el correo y la contraseña."
+            : error.code === "email_not_confirmed"
+              ? "Confirma tu correo antes de iniciar sesión."
+              : error.message,
           variant: "destructive",
         });
       } else {

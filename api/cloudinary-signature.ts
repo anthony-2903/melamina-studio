@@ -1,21 +1,24 @@
 import { createHash } from "node:crypto";
 
-const CLOUD_NAME = process.env.VITE_CLOUDINARY_CLOUD_NAME;
-const API_KEY = process.env.VITE_CLOUDINARY_API_KEY;
-const API_SECRET = process.env.CLOUDINARY_API_SECRET;
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
-
-export default async function handler(
+export async function authorizeUpload(
   request: { method?: string; headers: Record<string, string | string[] | undefined> },
   response: { status: (code: number) => { json: (body: unknown) => void } },
+  env: Record<string, string | undefined>,
+  developmentPreset?: string,
 ) {
+  const {
+    VITE_CLOUDINARY_CLOUD_NAME: CLOUD_NAME,
+    VITE_CLOUDINARY_API_KEY: API_KEY,
+    CLOUDINARY_API_SECRET: API_SECRET,
+    VITE_SUPABASE_URL: SUPABASE_URL,
+    VITE_SUPABASE_ANON_KEY: SUPABASE_ANON_KEY,
+  } = env;
   if (request.method !== "POST") {
     response.status(405).json({ error: "Method not allowed" });
     return;
   }
 
-  if (!CLOUD_NAME || !API_KEY || !API_SECRET || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!CLOUD_NAME || ((!API_KEY || !API_SECRET) && !developmentPreset) || !SUPABASE_URL || !SUPABASE_ANON_KEY) {
     response.status(500).json({ error: "Cloudinary is not configured" });
     return;
   }
@@ -28,9 +31,18 @@ export default async function handler(
 
   const userResponse = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
     headers: { apikey: SUPABASE_ANON_KEY, authorization },
-  });
+  }).catch(() => null);
+  if (!userResponse) {
+    response.status(502).json({ error: "Supabase unavailable" });
+    return;
+  }
   if (!userResponse.ok) {
     response.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  if (!API_KEY || !API_SECRET) {
+    response.status(200).json({ cloudName: CLOUD_NAME, uploadPreset: developmentPreset });
     return;
   }
 
@@ -47,4 +59,11 @@ export default async function handler(
     signature,
     timestamp,
   });
+}
+
+export default function handler(
+  request: Parameters<typeof authorizeUpload>[0],
+  response: Parameters<typeof authorizeUpload>[1],
+) {
+  return authorizeUpload(request, response, process.env);
 }
