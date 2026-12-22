@@ -28,3 +28,26 @@ export async function resolveTikTok(value: string) {
   if (!video?.id) throw new Error("Abre el video en el navegador y pega el enlace completo con /video/.");
   return video;
 }
+
+// The existing portfolio schema has a single media URL. Keep the optional
+// Cloudinary attachment in its fragment, never in requests to TikTok.
+export function getTikTokAttachment(value: string) {
+  if (!parseTikTok(value)?.id) return null;
+  const media = new URLSearchParams(new URL(value).hash.slice(1)).get("media");
+  if (!media) return null;
+  try {
+    const url = new URL(media);
+    if (url.origin !== "https://res.cloudinary.com" || url.username || url.password) return null;
+    const type = url.pathname.match(/^\/[\w-]+\/(image|video)\/upload\/.+/)?.[1];
+    if (type !== "image" && type !== "video") return null;
+    return { type, src: url.href };
+  } catch {
+    return null;
+  }
+}
+
+export function attachTikTokMedia(link: string, src: string) {
+  const value = link + "#" + new URLSearchParams({ media: src });
+  if (!getTikTokAttachment(value)) throw new Error("Archivo de Cloudinary no válido.");
+  return value;
+}

@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { TikTokPreview } from "./TikTokVideo";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TikTokPlayer, VideoCover } from "./TikTokVideo";
 import { afterEach, expect, it, vi } from "vitest";
 import AdminPortfolio from "@/components/admin/AdminPortfolio";
 import Portfolio from "@/components/Portfolio";
-import { parseTikTok, resolveTikTok } from "@/lib/tiktok";
+import { attachTikTokMedia, getTikTokAttachment, parseTikTok, resolveTikTok } from "@/lib/tiktok";
 import { uploadToCloudinary } from "@/lib/uploadToCloudinary";
 
 const { insert, url } = vi.hoisted(() => ({
@@ -34,7 +34,10 @@ it("saves only the canonical TikTok link without uploading a file", async () => 
   fireEvent.change(screen.getByLabelText("Título del proyecto"), { target: { value: "Cocina" } });
   fireEvent.click(screen.getByText("Enlace de TikTok"));
   fireEvent.change(screen.getByLabelText("Enlace del video público"), { target: { value: url + "?lang=es" } });
-  await screen.findByTitle("TikTok · Vista previa", {}, { timeout: 3000 });
+  const preview = await screen.findByText("Probar enlace de TikTok", {}, { timeout: 3000 });
+  expect(document.querySelector("iframe")).toBeNull();
+  fireEvent.click(preview);
+  expect(screen.getByTitle("TikTok · Vista previa")).toBeInTheDocument();
   fireEvent.click(screen.getByText("Publicar Proyecto"));
   await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({
     image_url: url, media_type: "video", cloudinary_public_id: null,
@@ -56,43 +59,51 @@ it("still uploads files through Cloudinary", async () => {
   await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ media_type: "image" })));
 });
 
-it("autoplays muted inline and keeps playback inside the project", async () => {
+it("only loads a video inside the open dialog, even across gallery switches", async () => {
   render(<Portfolio />);
+  await screen.findByLabelText("Reproducir TikTok de Cocina");
+  fireEvent.click(screen.getByText("Galería"));
   const card = await screen.findByLabelText("Reproducir TikTok de Cocina");
-  const preview = await screen.findByTitle("Portada · Cocina");
-  expect(preview).toHaveAttribute("allow", "autoplay");
-  expect(preview).toHaveAttribute("src", expect.stringContaining("autoplay=1&loop=1&force_muted=1"));
+  expect(card.querySelector("img")).toBeInTheDocument();
+  expect(document.querySelector("iframe,video")).toBeNull();
   fireEvent.click(card);
   const player = screen.getByTitle("TikTok · Cocina") as HTMLIFrameElement;
-  expect(player.src).toBe(preview.getAttribute("src"));
+  expect(player.src).toContain("autoplay=1&loop=1&force_muted=1");
+  expect(document.querySelectorAll("iframe")).toHaveLength(1);
   expect(document.querySelector('a[href*="tiktok.com"]')).toBeNull();
   const send = vi.spyOn(player.contentWindow!, "postMessage");
+  fireEvent(window, new MessageEvent("message", {
+    source: player.contentWindow, origin: "https://www.tiktok.com",
+    data: { "x-tiktok-player": true, type: "onPlayerReady" },
+  }));
+  expect(send).toHaveBeenLastCalledWith({ "x-tiktok-player": true, type: "play" }, "https://www.tiktok.com");
+  send.mockClear();
   fireEvent.click(screen.getByLabelText("Reproducir video"));
   expect(send).toHaveBeenCalledWith({ "x-tiktok-player": true, type: "play" }, "https://www.tiktok.com");
   fireEvent.click(screen.getByLabelText("Cerrar detalles del proyecto"));
-  await waitFor(() => expect(player).not.toBeInTheDocument());
-  expect(await screen.findByTitle("Portada · Cocina")).toBe(preview);
+  await waitFor(() => expect(document.querySelector("iframe,video")).toBeNull());
 });
 
-it("pauses offscreen and reuses the same iframe on the next carousel pass", () => {
-  let change: (ratio: number) => void;
-  vi.stubGlobal("IntersectionObserver", class {
-    constructor(callback: (entries: { intersectionRatio: number }[]) => void) {
-      change = ratio => callback([{ intersectionRatio: ratio }]);
-    }
-    observe() {}
-    disconnect() {}
-  });
-  render(<TikTokPreview url={url} title="Sala" paused={false} />);
+it("uses the attached original first and switches to TikTok on media failure", () => {
+  const original = "https://res.cloudinary.com/demo/video/upload/v1/file.mp4";
+  const saved = attachTikTokMedia(url, original);
+  expect(getTikTokAttachment(saved)?.src).toBe(original);
+  expect(parseTikTok(saved)?.url).toBe(url);
+  render(<><VideoCover url={saved} /><TikTokPlayer url={saved} title="Sala" /></>);
+  expect(document.querySelector("img")?.src).toContain("file.jpg");
   expect(document.querySelector("iframe")).toBeNull();
-  act(() => change(1));
-  const frame = screen.getByTitle("Portada · Sala") as HTMLIFrameElement;
-  const send = vi.spyOn(frame.contentWindow!, "postMessage");
-  act(() => change(0));
-  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "pause" }), "https://www.tiktok.com");
-  act(() => change(1));
-  expect(screen.getByTitle("Portada · Sala")).toBe(frame);
-  expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "play" }), "https://www.tiktok.com");
+  const video = screen.getByLabelText("Sala");
+  expect(video).toHaveAttribute("src", original);
+  fireEvent.error(video);
+  expect(screen.getByTitle("TikTok · Sala")).toBeInTheDocument();
+});
+
+it("uses a custom cover without loading a player or accepting unrelated hosts", () => {
+  const cover = "https://res.cloudinary.com/demo/image/upload/v1/file.jpg";
+  render(<VideoCover url={attachTikTokMedia(url, cover)} />);
+  expect(document.querySelector("img")?.src).toBe(cover);
+  expect(document.querySelector("iframe,video")).toBeNull();
+  expect(() => attachTikTokMedia(url, "https://example.org/demo/image/upload/file.jpg")).toThrow();
 });
 
 it("accepts short links and rejects unrelated URLs", async () => {
@@ -106,14 +117,17 @@ it("accepts short links and rejects unrelated URLs", async () => {
 it("handles TikTok rate limits and offers a manual retry within the page", async () => {
   render(<Portfolio />);
   const card = await screen.findByLabelText("Reproducir TikTok de Cocina");
-  const frame = await screen.findByTitle("Portada · Cocina") as HTMLIFrameElement;
+  fireEvent.click(card);
+  const frame = await screen.findByTitle("TikTok · Cocina") as HTMLIFrameElement;
   fireEvent(window, new MessageEvent("message", {
     source: frame.contentWindow, origin: "https://www.tiktok.com",
     data: { "x-tiktok-player": true, type: "onPlayerError", value: { errorCode: 2005 } },
   }));
-  expect(screen.getByText(/TikTok limitó/)).toBeInTheDocument();
-  fireEvent.click(card);
+  expect(screen.getByText(/limitado temporalmente/)).toBeInTheDocument();
   expect(document.querySelector("iframe")).toBeNull();
+  const other = render(<TikTokPlayer url="https://www.tiktok.com/@husheniid/video/7371631379618090245" title="Tienda" />);
+  expect(screen.getByTitle("TikTok · Tienda")).toBeInTheDocument();
+  other.unmount();
   fireEvent.click(screen.getByText("Reintentar"));
   expect(screen.getByTitle("TikTok · Cocina")).toBeInTheDocument();
 });

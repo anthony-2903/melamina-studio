@@ -15,7 +15,7 @@ import { getOptimizedSrcSet, getOptimizedUrl } from "@/lib/cloudinary";
 import OptimizedVideo from "@/components/OptimizedVideo";
 import { ChevronDown, X, Instagram, Facebook, LayoutGrid, Infinity as InfinityIcon, MessageCircle } from "lucide-react";
 import TikTokIcon from "@/components/icons/TikTokIcon";
-import { TikTokPreview, TikTokPlayer } from "@/components/TikTokVideo";
+import { VideoCover, TikTokPlayer } from "@/components/TikTokVideo";
 import { parseTikTok } from "@/lib/tiktok";
 
 import { Skeleton } from "@/components/ui/skeleton";
@@ -216,14 +216,8 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
           whileHover={{ y: -12 }}
           className={`relative flex-shrink-0 group cursor-pointer overflow-hidden rounded-[2.5rem] md:rounded-[3.5rem] bg-slate-100 border border-slate-100 shadow-xl transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] ${isGrid ? "w-full aspect-[3/4]" : "w-[82vw] max-w-[480px] md:w-[480px] aspect-[3/4]"} ${mobileSnap ? "snap-center" : ""}`}
         >
-          {tikTok ? (
-            <TikTokPreview url={project.image_url} title={project.title} paused={open} />
-          ) : project.media_type === "video" ? (
-            <OptimizedVideo
-              src={project.image_url}
-              posterWidth={800}
-              className="w-full h-full object-cover transition-transform duration-[3s] group-hover:scale-110 pointer-events-none"
-            />
+          {tikTok || project.media_type === "video" ? (
+            <VideoCover url={project.image_url} />
           ) : (
             <img
               src={getOptimizedUrl(project.image_url, 800)}
@@ -248,7 +242,7 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
         </m.button>
       </DialogTrigger>
 
-      <DialogContent className="max-w-6xl w-[95vw] md:w-[90vw] p-0 overflow-hidden border-none bg-white rounded-[2.5rem] md:rounded-[4rem] shadow-2xl [&>button]:hidden outline-none">
+      <DialogContent className="max-w-6xl w-[95vw] md:w-[90vw] p-0 overflow-hidden border-none bg-white rounded-[2.5rem] md:rounded-[4rem] shadow-2xl [&>button:last-child]:hidden outline-none">
         <DialogClose aria-label="Cerrar detalles del proyecto" className="absolute right-8 top-8 z-50 p-4 bg-[#BB9E7A] hover:bg-[#524F4A] text-white rounded-full transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] duration-500 shadow-2xl border-2 border-white/20">
           <X size={24} strokeWidth={2.5} aria-hidden="true" />
         </DialogClose>
@@ -262,9 +256,9 @@ function ProjectCard({ project, isGrid = false, mobileSnap = false }: { project:
           {/* Multimedia Lateral */}
           <div className={tikTok ? "w-full md:w-[55%] shrink-0 h-[70dvh] md:h-[82dvh]" : "w-full md:w-[55%] h-[350px] md:h-auto relative overflow-hidden bg-slate-100"}>
             {tikTok ? (
-              <TikTokPlayer url={project.image_url} title={project.title} />
+              open && <TikTokPlayer url={project.image_url} title={project.title} />
             ) : project.media_type === "video" ? (
-              <OptimizedVideo src={project.image_url} eager posterWidth={1200} className="w-full h-full object-cover pointer-events-none" />
+              open && <OptimizedVideo src={project.image_url} eager posterWidth={1200} className="w-full h-full object-contain bg-black" />
             ) : (
               <img
                 src={getOptimizedUrl(project.image_url, 1200)}

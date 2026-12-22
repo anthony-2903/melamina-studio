@@ -61,7 +61,7 @@ export default function OptimizedVideo({
           loop
           muted
           playsInline
-          controls={eager && (reduceMotion || saveData)}
+          controls={eager}
           preload={eager ? "metadata" : "none"}
           className={className}
         />

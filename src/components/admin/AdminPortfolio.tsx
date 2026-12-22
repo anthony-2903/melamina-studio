@@ -3,9 +3,8 @@
 import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { uploadToCloudinary } from "@/lib/uploadToCloudinary";
-import OptimizedVideo from "@/components/OptimizedVideo";
-import { TikTokCover, TikTokPlayer } from "@/components/TikTokVideo";
-import { parseTikTok, resolveTikTok } from "@/lib/tiktok";
+import { VideoCover, TikTokPlayer } from "@/components/TikTokVideo";
+import { attachTikTokMedia, getTikTokAttachment, parseTikTok, resolveTikTok } from "@/lib/tiktok";
 import TikTokIcon from "@/components/icons/TikTokIcon";
 import { getOptimizedUrl } from "@/lib/cloudinary";
 import { readVideoMetadata, validateVideoMetadata } from "@/lib/mediaValidation";
@@ -43,6 +42,39 @@ type PortfolioRow = Omit<Portfolio, "categories"> & {
   categories: { name: string } | { name: string }[] | null;
 };
 
+function TikTokAttachment({ existing }: { existing?: string }) {
+  const current = existing && getTikTokAttachment(existing);
+  return (
+    <div className="space-y-2">
+      <Label htmlFor="attachment">Foto de portada o video original (opcional)</Label>
+      <Input id="attachment" type="file" name="attachment" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" />
+      <p className="text-xs text-[#524F4A]">Foto de hasta 5 MB o video MP4/WebM de hasta 50 MB. Con el original, el video se reproduce desde Cloudinary y TikTok queda como respaldo.</p>
+      {current && <label className="flex gap-2 text-sm">
+        <input type="checkbox" name="remove-media" /> Quitar {current.type === "video" ? "video original" : "portada"} del proyecto
+      </label>}
+    </div>
+  );
+}
+
+async function projectLink(link: string, form: FormData, previous?: string, progress?: (percent: number) => void) {
+  const video = await resolveTikTok(link);
+  const file = form.get("attachment");
+  if (!(file instanceof File) || !file.size) {
+    if (previous && parseTikTok(previous)?.id === video.id && !form.has("remove-media")) {
+      const media = getTikTokAttachment(previous);
+      if (media) return attachTikTokMedia(video.url, media.src);
+    }
+    return video.url;
+  }
+  if (!["image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm"].includes(file.type)) {
+    throw new Error("Elige una imagen JPG, PNG o WebP, o un video MP4 o WebM.");
+  }
+  const limit = file.type.startsWith("video/") ? 50 : 5;
+  if (file.size > limit * 1024 * 1024) throw new Error(`El archivo debe pesar como máximo ${limit} MB.`);
+  const upload = await uploadToCloudinary(file, progress);
+  return attachTikTokMedia(video.url, upload.secureUrl);
+}
+
 const AdminPortfolio = () => {
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,6 +85,7 @@ const AdminPortfolio = () => {
   const [link, setLink] = useState("");
   const [resolved, setResolved] = useState("");
   const [linkError, setLinkError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     if (!useLink || !link) return;
@@ -172,7 +205,7 @@ const AdminPortfolio = () => {
 
     try {
       const upload = useLink
-        ? { secureUrl: resolved || (await resolveTikTok(link)).url, mediaType: "video",
+        ? { secureUrl: await projectLink(resolved || link, formData, undefined, setUploadProgress), mediaType: "video",
             width: null, height: null, duration: null, publicId: null }
         : await uploadToCloudinary(imageFile!, setUploadProgress);
       
@@ -202,6 +235,7 @@ const AdminPortfolio = () => {
       toast({ title: "¡Publicado!", className: "bg-[#524F4A] text-white" });
       formRef.current?.reset();
       setLink("");
+      setPreviewOpen(false);
       setResolved("");
       setLinkError("");
       setImageFile(null);
@@ -233,7 +267,7 @@ const AdminPortfolio = () => {
 
     try {
       const editLink = formData.get("edit-tiktok");
-      const media = typeof editLink === "string" ? { image_url: (await resolveTikTok(editLink)).url } : {};
+      const media = typeof editLink === "string" ? { image_url: await projectLink(editLink, formData, editingItem.image_url) } : {};
       const { error } = await supabase.from("portfolios").update({ ...updates, ...media }).eq("id", editingItem.id);
 
       if (!error) {
@@ -305,7 +339,7 @@ const AdminPortfolio = () => {
             <div className="grid grid-cols-2 gap-1 rounded-2xl bg-[#DBD8D3]/30 p-1">
               {[false, true].map(isLink => (
                 <button key={String(isLink)} type="button" aria-pressed={useLink === isLink}
-                  disabled={isSubmitting} onClick={() => setUseLink(isLink)}
+                  disabled={isSubmitting} onClick={() => { setUseLink(isLink); setPreviewOpen(false); }}
                   className="flex items-center justify-center gap-2 rounded-xl py-3 text-xs font-semibold text-[#524F4A] aria-pressed:bg-[#524F4A] aria-pressed:text-white">
                   {isLink ? <><TikTokIcon /> Enlace de TikTok</> : <><Upload size={16} /> Subir archivo</>}
                 </button>
@@ -316,11 +350,15 @@ const AdminPortfolio = () => {
                 <Label htmlFor="tiktok">Enlace del video público</Label>
                 <Input id="tiktok" type="url" required value={link} disabled={isSubmitting}
                   placeholder="https://www.tiktok.com/@usuario/video/…"
-                  onChange={event => { setLink(event.target.value.trim()); setResolved(""); setLinkError(""); }} />
+                  onChange={event => { setLink(event.target.value.trim()); setResolved(""); setLinkError(""); setPreviewOpen(false); }} />
                 <p aria-live="polite" className={linkError ? "text-sm text-red-700" : "text-sm text-[#524F4A]"}>
-                  {linkError || (link && !resolved ? "Preparando vista previa…" : "El video se reproduce desde TikTok. Comprueba que se vea antes de publicar.")}
+                  {linkError || (link && !resolved ? "Comprobando enlace…" : "La galería mostrará una portada. El video se carga al abrir el proyecto.")}
                 </p>
-                {resolved && <div className="mx-auto h-[min(55dvh,480px)] max-w-[300px] overflow-hidden rounded-2xl">
+                <TikTokAttachment />
+                {resolved && <Button type="button" variant="outline" onClick={() => setPreviewOpen(!previewOpen)}>
+                  {previewOpen ? "Cerrar vista previa" : "Probar enlace de TikTok"}
+                </Button>}
+                {resolved && previewOpen && <div className="mx-auto h-[min(55dvh,480px)] max-w-[300px] overflow-hidden rounded-2xl">
                   <TikTokPlayer url={resolved} title="Vista previa" />
                 </div>}
               </div>
@@ -363,10 +401,8 @@ const AdminPortfolio = () => {
           {portfolios.map((p) => (
             <div key={p.id} className="group bg-white rounded-[2.5rem] border border-[#DBD8D3]/40 overflow-hidden shadow-sm hover:shadow-2xl transition-[color,background-color,border-color,opacity,box-shadow,transform,filter] duration-700">
               <div className="relative aspect-[4/5] overflow-hidden">
-                {parseTikTok(p.image_url)?.id ? (
-                  <TikTokCover url={p.image_url} />
-                ) : p.media_type === "video" || p.image_url.match(/\.(mp4|mov|webm)$/i) ? (
-                  <OptimizedVideo src={p.image_url} posterWidth={600} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
+                {parseTikTok(p.image_url)?.id || p.media_type === "video" ? (
+                  <VideoCover url={p.image_url} />
                 ) : (
                   <img src={getOptimizedUrl(p.image_url, 600)} loading="lazy" decoding="async" alt={p.title} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" />
                 )}
@@ -401,7 +437,7 @@ const AdminPortfolio = () => {
 
       {/* MODAL DE EDICIÓN */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[500px] rounded-[2.5rem] border-[#DBD8D3] bg-white p-0 overflow-hidden shadow-2xl">
+        <DialogContent className="sm:max-w-[500px] max-h-[90dvh] rounded-[2.5rem] border-[#DBD8D3] bg-white p-0 overflow-y-auto shadow-2xl">
           <DialogHeader className="p-8 bg-[#524F4A] text-white">
             <DialogTitle className="text-2xl font-serif italic flex items-center gap-2">
               <Pencil size={20} className="text-[#BB9E7A]" /> Editar 
@@ -432,7 +468,8 @@ const AdminPortfolio = () => {
             {editingItem && parseTikTok(editingItem.image_url)?.id && (
               <div className="space-y-2">
                 <Label htmlFor="edit-tiktok">Enlace de TikTok</Label>
-                <Input id="edit-tiktok" name="edit-tiktok" type="url" required defaultValue={editingItem.image_url} />
+                <Input id="edit-tiktok" name="edit-tiktok" type="url" required defaultValue={parseTikTok(editingItem.image_url)?.url} />
+                <TikTokAttachment existing={editingItem.image_url} />
               </div>
             )}
             <DialogFooter className="pt-4 flex gap-3">
