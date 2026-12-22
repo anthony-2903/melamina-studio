@@ -27,7 +27,7 @@ npm run dev
 - El servidor valida la sesión en `/api/cloudinary-signature` y da prioridad a las firmas de Cloudinary. Si faltan claves, admite un preset sin firma configurado con `CLOUDINARY_UPLOAD_PRESET` o `VITE_CLOUDINARY_UPLOAD_PRESET`. Limita los formatos y tamaños desde Cloudinary, ya que cualquiera que conozca el preset puede usarlo directamente.
 - Vercel sirve la SPA y la función de firma.
 
-Configura las variables de `.env.example` localmente y en Vercel. `CLOUDINARY_API_SECRET` es exclusivamente server-side y nunca debe llevar el prefijo `VITE_`.
+Configura las variables de `.env.example` localmente y en Vercel. `CLOUDINARY_API_SECRET` es exclusivamente server-side y nunca debe llevar el prefijo `VITE_`. En producción de Vercel con el proyecto Supabase predeterminado, la función usa la cuenta pública de Husheniid y su preset sin firma si no se configuraron claves. Para pasar a firmas, configura ambas claves y desactiva el preset sin firma en Cloudinary.
 
 ## Supabase en el plan gratuito
 

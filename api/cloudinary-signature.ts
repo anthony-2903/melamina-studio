@@ -7,13 +7,17 @@ export async function authorizeUpload(
   env: Record<string, string | undefined>,
 ) {
   const {
-    VITE_CLOUDINARY_CLOUD_NAME: CLOUD_NAME,
     VITE_CLOUDINARY_API_KEY: API_KEY,
     CLOUDINARY_API_SECRET: API_SECRET,
   } = env;
   const SUPABASE_URL = env.VITE_SUPABASE_URL || defaultSupabaseUrl;
   const SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY || defaultSupabaseAnonKey;
-  const uploadPreset = env.CLOUDINARY_UPLOAD_PRESET || env.VITE_CLOUDINARY_UPLOAD_PRESET;
+  // Only use the site's existing public upload configuration for its own production project.
+  const siteDefaults = env.VERCEL_ENV === "production" && SUPABASE_URL === defaultSupabaseUrl;
+  const CLOUD_NAME = env.VITE_CLOUDINARY_CLOUD_NAME || env.CLOUDINARY_CLOUD_NAME ||
+    (siteDefaults ? "dsueag1er" : undefined);
+  const uploadPreset = env.CLOUDINARY_UPLOAD_PRESET || env.VITE_CLOUDINARY_UPLOAD_PRESET ||
+    (siteDefaults && CLOUD_NAME === "dsueag1er" && !API_KEY && !API_SECRET ? "melamina_unsigned" : undefined);
   const signed = Boolean(API_KEY && API_SECRET);
   if (request.method !== "POST") {
     response.status(405).json({ error: "Method not allowed" });
