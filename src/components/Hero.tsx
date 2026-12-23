@@ -137,7 +137,7 @@ const Hero = () => {
           {/* Descripción con acento lateral en Gris Carbón */}
           <m.div variants={itemVariants} className="max-w-xl">
             <p className="text-lg md:text-xl text-[#524F4A]/80 leading-relaxed border-l border-[#BB9E7A] pl-8 font-light italic">
-              Transformamos la melamina en piezas de colección. Especialistas en diseño de interiores y acabados de alta gama en Huancayo.
+              Diseñamos y fabricamos muebles de melamina en Huancayo. Creamos cocinas, clósets y espacios de trabajo a la medida de tu hogar o negocio.
             </p>
           </m.div>
 

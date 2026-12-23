@@ -4,6 +4,18 @@ export const PHONE = "+51979923148";
 export const WHATSAPP_URL = "https://wa.me/51979923148";
 export const ADDRESS = "Av. Coronel Parra, Cruce de Pilcomayo, Huancayo";
 
+export const homeSeo = {
+  slug: "/",
+  title: "Melamina Huancayo | Muebles de melamina a medida - Husheniid",
+  description: "Diseñamos, fabricamos e instalamos muebles de melamina en Huancayo. Conoce nuestras cocinas, clósets y muebles de oficina y solicita una cotización.",
+};
+
+export const projectsSeo = {
+  slug: "/proyectos",
+  title: "Proyectos de Melamina en Huancayo | Husheniid",
+  description: "Explora proyectos de cocinas, clósets y muebles de melamina fabricados a medida en Huancayo.",
+};
+
 export type ServicePageContent = {
   slug: string;
   eyebrow: string;
@@ -23,11 +35,11 @@ export const servicePages: ServicePageContent[] = [
   {
     slug: "/muebles-en-melamina-huancayo",
     eyebrow: "Fabricación local",
-    title: "Muebles en Melamina en Huancayo | Husheniid",
-    shortTitle: "Melamina Huancayo",
+    title: "Fabricación e instalación de muebles en Huancayo | Husheniid",
+    shortTitle: "Fabricación e instalación",
     description:
-      "Muebles en melamina en Huancayo fabricados a medida: cocinas, closets, escritorios, centros de entretenimiento y mobiliario para negocios con diseño 3D.",
-    h1: "Muebles en melamina en Huancayo",
+      "Conoce cómo fabricamos e instalamos muebles de melamina en Huancayo, desde la toma de medidas y la elección de acabados hasta el montaje.",
+    h1: "Fabricación e instalación de muebles de melamina",
     intro:
       "Diseñamos, fabricamos e instalamos muebles en melamina para hogares, oficinas y negocios en Huancayo. Trabajamos cada proyecto con medidas reales, asesoría de materiales, diseño 3D y acabados pensados para uso diario.",
     imageKey: "kitchen",
@@ -258,11 +270,11 @@ export const servicePages: ServicePageContent[] = [
   {
     slug: "/muebles-a-medida-huancayo",
     eyebrow: "Diseño personalizado",
-    title: "Muebles a Medida en Melamina Huancayo | Husheniid",
+    title: "Diseño y fabricación de muebles a medida en Huancayo | Husheniid",
     shortTitle: "A medida",
     description:
-      "Diseñamos muebles a medida en melamina para hogares y negocios en Huancayo: cocinas, closets, escritorios, repisas y proyectos personalizados.",
-    h1: "Muebles a medida en melamina en Huancayo",
+      "Personaliza un mueble para tu hogar o negocio en Huancayo. Envíanos las medidas de tu espacio y elige la distribución y los acabados con un diseño 3D.",
+    h1: "Muebles a medida para tu espacio en Huancayo",
     intro:
       "Si tienes una idea, un espacio difícil o necesitas un mueble único, desarrollamos la propuesta desde medidas reales hasta diseño 3D, fabricación e instalación.",
     imageKey: "kitchen",

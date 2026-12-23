@@ -7,7 +7,18 @@
     }
   ],
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    {
+      "source": "/proyectos",
+      "destination": "/proyectos.html"
+    },
+    {
+      "source": "/:service([a-z-]+-huancayo)",
+      "destination": "/:service.html"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {

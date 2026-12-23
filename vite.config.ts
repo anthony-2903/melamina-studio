@@ -4,6 +4,17 @@ import resolveTikTokLink from "./api/tiktok";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
+import { homeSeo, projectsSeo, servicePages, SITE_URL } from "./src/lib/seoContent";
+
+const publicPages = [homeSeo, projectsSeo, ...servicePages];
+
+function renderSeo(html: string, page: typeof homeSeo) {
+  const escape = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  return html
+    .replaceAll("__SEO_TITLE__", () => escape(page.title))
+    .replaceAll("__SEO_DESCRIPTION__", () => escape(page.description))
+    .replaceAll("__SEO_URL__", SITE_URL + page.slug);
+}
 
 export default defineConfig(({ mode }) => ({
   server: {
@@ -11,6 +22,33 @@ export default defineConfig(({ mode }) => ({
     port: 8080,
   },
   plugins: [
+    {
+      name: "route-seo",
+      enforce: "post",
+      transformIndexHtml(html, context) {
+        if (!context.server) return html;
+        const route = context.originalUrl?.split("?")[0];
+        return renderSeo(html, publicPages.find(page => page.slug === route) ?? homeSeo);
+      },
+      generateBundle: {
+        order: "post",
+        handler(_, bundle) {
+          const index = bundle["index.html"];
+          if (index?.type !== "asset" || typeof index.source !== "string") {
+            this.error("Missing HTML template for public routes");
+          }
+          const template = index.source;
+          index.source = renderSeo(template, homeSeo);
+          for (const page of publicPages.slice(1)) {
+            this.emitFile({
+              type: "asset",
+              fileName: page.slug.slice(1) + ".html",
+              source: renderSeo(template, page),
+            });
+          }
+        },
+      },
+    },
     {
       name: "local-media-api",
       configureServer(server) {

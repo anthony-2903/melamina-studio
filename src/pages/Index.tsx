@@ -6,7 +6,7 @@ import WhatsAppFloat from "@/components/WhatsAppFloat";
 import Seo from "@/components/Seo";
 import DeferredSection from "@/components/DeferredSection";
 import { useLocation } from "react-router-dom";
-import { SITE_URL, servicePages } from "@/lib/seoContent";
+import { homeSeo, projectsSeo, SITE_URL, servicePages } from "@/lib/seoContent";
 
 const Portfolio = lazy(() => import("@/components/Portfolio"));
 const MaterialCatalog = lazy(() => import("@/components/MaterialCatalog"));
@@ -125,13 +125,14 @@ const homeJsonLd = [
 
 const Index = () => {
   const { pathname } = useLocation();
-  const isProjectsPage = pathname === "/proyectos";
+  const isProjectsPage = pathname.replace(/\/$/, "") === projectsSeo.slug;
+  const seo = isProjectsPage ? projectsSeo : homeSeo;
   return (
     <div className="min-h-screen">
       <Seo
-        path={pathname}
-        title={isProjectsPage ? "Proyectos de Melamina en Huancayo | Husheniid" : "Husheniid | Muebles de Melamina en Huancayo"}
-        description={isProjectsPage ? "Explora proyectos de cocinas, clósets y muebles de melamina fabricados a medida en Huancayo." : "Diseño y fabricación de muebles de melamina a medida en Huancayo, con diseño 3D y acabados premium."}
+        path={seo.slug}
+        title={seo.title}
+        description={seo.description}
         jsonLd={isProjectsPage ? undefined : homeJsonLd}
       />
       <Header />

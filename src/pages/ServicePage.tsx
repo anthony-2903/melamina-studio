@@ -24,7 +24,7 @@ const imageMap = {
 
 export default function ServicePage() {
   const { pathname } = useLocation();
-  const page = getServicePage(pathname);
+  const page = getServicePage(pathname.replace(/\/$/, ""));
 
   if (!page) {
     return <Navigate to="/" replace />;
@@ -63,6 +63,11 @@ export default function ServicePage() {
 
           <div className="container relative z-10 mx-auto flex min-h-[72vh] items-center px-6">
             <div className="max-w-4xl">
+              <nav aria-label="Ruta de navegación" className="mb-5 text-sm text-[#524F4A]">
+                <a href="/" className="underline underline-offset-4">Muebles de melamina en Huancayo</a>
+                <span aria-hidden="true"> / </span>
+                <span aria-current="page">{page.shortTitle}</span>
+              </nav>
               <span className="mb-5 block text-[10px] font-black uppercase tracking-[0.4em] text-[#BB9E7A]">
                 {page.eyebrow}
               </span>
