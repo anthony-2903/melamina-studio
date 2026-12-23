@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { getOptimizedSrcSet, getOptimizedVideoUrl, getVideoPosterUrl } from "@/lib/cloudinary";
+import { getOptimizedSrcSet, getOptimizedUrl, getOptimizedVideoUrl, getVideoPosterUrl } from "@/lib/cloudinary";
 
 const video = "https://res.cloudinary.com/demo/video/upload/v1/project.mp4";
 
 describe("cloudinary media helpers", () => {
+  it("serves site assets and external images directly", () => {
+    const external = "https://example.supabase.co/storage/v1/object/public/img/a%20b.jpg";
+    expect(getOptimizedUrl(external, 640)).toBe(external);
+    expect(getOptimizedUrl("/assets/logo.png", 300)).toBe("/assets/logo.png");
+  });
+
+  it("resizes Cloudinary uploads without fetching them again", () => {
+    const src = "https://res.cloudinary.com/demo/image/upload/v1/photo.jpg";
+    expect(getOptimizedUrl(src, 480)).toBe(
+      "https://res.cloudinary.com/demo/image/upload/f_auto,q_auto,w_480,c_limit/v1/photo.jpg",
+    );
+  });
+
   it("creates responsive image candidates", () => {
     expect(getOptimizedSrcSet("/image.webp", [320, 640])).toContain("320w");
   });
